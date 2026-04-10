@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Digital Twin VR - Cidade Inteligente</title>
+    
+    <!-- A-Frame Core -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    
+    <!-- Componentes extras para VR -->
+    <script src="https://cdn.jsdelivr.net/npm/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/aframe-event-set-component@4.2.1/dist/aframe-event-set-component.min.js"></script>
+    
+    <!-- Estilo -->
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+        }
+        
+        #info-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 20, 40, 0.85);
+            color: #00ffff;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #00ffff;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            pointer-events: none;
+            max-width: 300px;
+            font-size: 14px;
+        }
+        
+        #stats-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 20, 40, 0.85);
+            color: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            border-right: 4px solid #ff00ff;
+            box-shadow: 0 0 30px rgba(255, 0, 255, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            pointer-events: none;
+            min-width: 200px;
+            text-align: right;
+        }
+        
+        #alert-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(40, 0, 0, 0.85);
+            color: #ff4444;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #ff4444;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            pointer-events: none;
+            text-align: center;
+            display: none;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        #controls-hint {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #aaa;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 1000;
+            pointer-events: none;
+            backdrop-filter: blur(5px);
+        }
+        
+        .data-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ffff;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+        
+        .label {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .button-vr {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: rgb(209, 205, 205);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1001;
+            pointer-events: all;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.2s;
+        }
+        
+        .button-vr:hover {
+            transform: scale(1.05);
+        }
+        
+        .glow {
+            text-shadow: 0 0 20px currentColor;
+        }
+    </style>
+</head>
+<body>
+    <!-- Painéis de UI -->
+    <div id="info-panel">
+        <div style="margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #fff;">
+            🏙️ DIGITAL TWIN - SMART CITY
+        </div>
+        <div id="selected-info">
+            <span style="color: #00ffff;">👁️ Olhe para um prédio</span><br>
+            <span style="color: #888;">para ver informações</span>
+        </div>
+        <div style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px;">
+            <div>🚨 Status do Sistema: <span style="color: #00ff00;">● ONLINE</span></div>
+            <div>🔄 Última atualização: <span id="update-time">agora</span></div>
+        </div>
+    </div>
+    
+    <div id="stats-panel">
+        <div style="margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #fff;">
+            📊 MÉTRICAS EM TEMPO REAL
+        </div>
+        <div style="margin-bottom: 10px;">
+            <div class="label">⚡ Consumo de Energia</div>
+            <div class="data-value" id="energy-value">4.2 MW</div>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <div class="label">👥 População Ativa</div>
+            <div class="data-value" id="population-value">8,450</div>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <div class="label">🚗 Fluxo de Tráfego</div>
+            <div class="data-value" id="traffic-value">1,240 v/h</div>
+        </div>
+        <div style="margin-bottom: 10px;">
+            <div class="label">🌡️ Sensores IoT</div>
+            <div class="data-value" id="sensors-value">156 ativos</div>
+        </div>
+        <div style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; font-size: 12px;">
+            <div>🔋 Eficiência: <span style="color: #00ff00;">94%</span></div>
+            <div>📡 Conectividade: <span style="color: #00ff00;">5G</span></div>
+        </div>
+    </div>
+    
+    <div id="alert-panel">
+        <span id="alert-message">⚠️ ALERTA: Pico de consumo de energia detectado no Setor 3</span>
+    </div>
+    
+    <div id="controls-hint">
+        🎮 WASD: Mover | Mouse: Olhar | Clique: Interagir<br>
+        
+    </div>
+    
+    <button class="button-vr" onclick="enterVR()">🥽 ENTRAR EM VR</button>
+    
+    <!-- Cena A-Frame -->
+    <a-scene id="scene" 
+             renderer="antialias: true; precision: medium;"
+             physics="debug: false"
+             vr-mode-ui="enabled: true"
+             device-orientation-permission-ui="enabled: true">
+        
+        <!-- Assets -->
+        <a-assets>
+            <!-- Texturas -->
+            <canvas id="grid-texture" width="512" height="512"></canvas>
+            <canvas id="building-texture" width="256" height="256"></canvas>
+            <canvas id="road-texture" width="256" height="256"></canvas>
+            
+            <!-- Sons -->
+            <audio id="ambient-sound" src="https://cdn.aframe.io/examples/assets/audio/ambient-music.mp3" preload="auto"></audio>
+            <audio id="click-sound" src="https://cdn.aframe.io/examples/assets/audio/click.wav" preload="auto"></audio>
+        </a-assets>
+        
+        <!-- Céu e Iluminação -->
+        <a-sky color="#0a0a2e"></a-sky>
+        <a-entity light="type: ambient; intensity: 0.4; color: #446688"></a-entity>
+        <a-entity light="type: directional; intensity: 1.2; color: #ffeedd; position: 10 20 10"></a-entity>
+        <a-entity light="type: point; intensity: 0.8; color: #4466ff; position: 0 15 0"></a-entity>
+        
+        <!-- Névoa para profundidade -->
+        <a-entity fog="type: exponential; color: #0a0a2e; density: 0.015"></a-entity>
+        
+        <!-- Partículas de estrelas/dados -->
+        <a-entity position="0 30 0">
+            <a-entity particle-system="preset: snow; particleCount: 200; color: #4488ff, #88aaff; size: 0.05; maxAge: 8; positionSpread: 50 10 50"></a-entity>
+        </a-entity>
+        
+        <!-- Câmera com controles -->
+        <a-entity id="rig" movement-controls="speed: 0.15; controls: keyboard" position="0 1.6 10">
+            <a-entity camera position="0 0 0" look-controls="pointerLockEnabled: true" wasd-controls="acceleration: 200">
+                <!-- Cursor para interação por olhar -->
+                <a-entity cursor="fuse: true; fuseTimeout: 500" 
+                         position="0 0 -1"
+                         geometry="primitive: ring; radiusInner: 0.005; radiusOuter: 0.008"
+                         material="color: #00ffff; shader: flat; emissive: #0088ff"
+                         animation__fuse="property: scale; from: 1 1 1; to: 0.5 0.5 0.5; startEvents: fusing; dur: 500"
+                         animation__click="property: scale; from: 1.5 1.5 1.5; to: 1 1 1; startEvents: click; dur: 200">
+                    <a-entity geometry="primitive: ring; radiusOuter: 0.015; radiusInner: 0.01" 
+                             material="color: #00ffff; transparent: true; opacity: 0.5"></a-entity>
+                </a-entity>
+            </a-entity>
+            
+            <!-- Controles VR -->
+            <a-entity id="leftHand" hand-controls="hand: left" teleport-controls="cameraRig: #rig; teleportOrigin: #rig; button: trigger; curveShootingSpeed: 8"></a-entity>
+            <a-entity id="rightHand" hand-controls="hand: right" laser-controls="hand: right"></a-entity>
+        </a-entity>
+        
+        <!-- Chão / Grade da cidade -->
+        <a-entity id="ground-container">
+            <!-- Grade principal -->
+            <a-grid src="#grid-texture" position="0 -0.01 0" rotation="-90 0 0" width="100" height="100" color="#1a3a5a"></a-grid>
+            
+            <!-- Plano de base -->
+            <a-plane position="0 0 0" rotation="-90 0 0" width="100" height="100" color="#0a1a2a" opacity="0.8"></a-plane>
+        </a-entity>
+        
+        <!-- Núcleo Central - "Cérebro" do Digital Twin -->
+        <a-entity id="core-brain" position="0 8 0">
+            <!-- Torre principal -->
+            <a-cylinder position="0 0 0" radius="1.5" height="8" color="#1a1a3a" metalness="0.8" roughness="0.2">
+                <a-entity animation="property: rotation; to: 0 360 0; dur: 20000; loop: true; easing: linear"></a-entity>
+            </a-cylinder>
+            
+            <!-- Núcleo de energia -->
+            <a-sphere position="0 4 0" radius="1.2" color="#0066ff" emissive="#0044aa" emissiveIntensity="0.8">
+                <a-entity animation="property: scale; from: 1 1 1; to: 1.1 1.1 1.1; dur: 2; dir: alternate; loop: true"></a-entity>
+            </a-sphere>
+            
+            <!-- Anéis orbitais -->
+            <a-torus position="0 4 0" radius="2" radius-tubular="0.05" color="#00ffff" emissive="#0088ff" rotation="90 0 0" opacity="0.8">
+                <a-entity animation="property: rotation; to: 90 360 0; dur: 8000; loop: true; easing: linear"></a-entity>
+            </a-torus>
+            <a-torus position="0 4 0" radius="2.5" radius-tubular="0.03" color="#ff00ff" emissive="#8800ff" rotation="0 90 0" opacity="0.6">
+                <a-entity animation="property: rotation; to: 0 450 0; dur: 12000; loop: true; easing: linear"></a-entity>
+            </a-torus>
+            
+            <!-- Luzes pulsantes -->
+            <a-entity light="type: point; color: #0066ff; intensity: 2; distance: 30" position="0 4 0"></a-entity>
+            
+            <!-- Conexões de dados (partículas) -->
+            <a-entity position="0 4 0">
+                <a-entity particle-system="preset: default; particleCount: 100; color: #00ffff, #0088ff; size: 0.05; maxAge: 2; positionSpread: 3 2 3; velocity: 0.5; direction: 0 1 0"></a-entity>
+            </a-entity>
+            
+            <!-- Texto flutuante "CORE AI" -->
+            <a-text value="⚡ CORE AI ⚡" position="0 6.5 0" align="center" color="#00ffff" width="5" 
+                   anchor="center" baseline="center" font="https://cdn.aframe.io/fonts/Roboto-msdf.json"
+                   animation="property: scale; from: 1 1 1; to: 1.1 1.1 1.1; dur: 1.5; dir: alternate; loop: true"></a-text>
+        </a-entity>
+        
+        <!-- Ruas e Infraestrutura -->
+        <a-entity id="roads">
+            <!-- Rua Principal (Norte-Sul) -->
+            <a-box position="0 0.1 0" width="100" height="0.05" depth="3" color="#333344" roughness="0.9"></a-box>
+            <a-box position="0 0.15 0" width="100" height="0.01" depth="2.5" color="#ffff00" opacity="0.3"></a-box>
+            
+            <!-- Rua Secundária (Leste-Oeste) -->
+            <a-box position="0 0.1 0" width="3" height="0.05" depth="100" color="#333344" roughness="0.9"></a-box>
+            <a-box position="0 0.15 0" width="2.5" height="0.01" depth="100" color="#ffff00" opacity="0.3"></a-box>
+            
+            <!-- Linhas da estrada -->
+            <a-entity position="0 0.16 -30">
+                <a-entity position="0 0 -40"></a-entity>
+            </a-entity>
+            
+            <!-- Postes de luz -->
+            <a-entity id="streetlights">
+                <!-- Poste 1 -->
+                <a-cylinder position="-5 2 5" radius="0.1" height="4" color="#888888"></a-cylinder>
+                <a-sphere position="-5 4 5" radius="0.3" color="#ffffaa" emissive="#ffaa00" light="type: point; color: #ffdd88; intensity: 0.8; distance: 15"></a-sphere>
+                
+                <!-- Poste 2 -->
+                <a-cylinder position="5 2 -5" radius="0.1" height="4" color="#888888"></a-cylinder>
+                <a-sphere position="5 4 -5" radius="0.3" color="#ffffaa" emissive="#ffaa00" light="type: point; color: #ffdd88; intensity: 0.8; distance: 15"></a-sphere>
+                
+                <!-- Poste 3 -->
+                <a-cylinder position="-8 2 -8" radius="0.1" height="4" color="#888888"></a-cylinder>
+                <a-sphere position="-8 4 -8" radius="0.3" color="#ffffaa" emissive="#ffaa00" light="type: point; color: #ffdd88; intensity: 0.8; distance: 15"></a-sphere>
+                
+                <!-- Poste 4 -->
+                <a-cylinder position="8 2 8" radius="0.1" height="4" color="#888888"></a-cylinder>
+                <a-sphere position="8 4 8" radius="0.3" color="#ffffaa" emissive="#ffaa00" light="type: point; color: #ffdd88; intensity: 0.8; distance: 15"></a-sphere>
+            </a-entity>
+        </a-entity>
+        
+        <!-- Prédios com dados interativos -->
+        <a-entity id="buildings">
+            <!-- Prédio 1 - Comercial -->
+            <a-box class="building interactive" 
+                   data-name="Torre Nexus" 
+                   data-type="Comercial" 
+                   data-energy="1.2 MW" 
+                   data-occupancy="85%" 
+                   data-status="Operacional"
+                   position="-6 3 6" 
+                   width="2.5" height="6" depth="2.5" 
+                   color="#2a3a6a" metalness="0.3" roughness="0.6"
+                   event-set__mouseenter="material.color: #3a4a8a"
+                   event-set__mouseleave="material.color: #2a3a6a">
+                <!-- Janelas -->
+                <a-entity position="0 0 1.26">
+                    <a-box position="-0.8 0.5 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                    <a-box position="0 0.5 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                    <a-box position="0.8 0.5 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                    <a-box position="-0.8 -1 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                    <a-box position="0 -1 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                    <a-box position="0.8 -1 0" width="0.4" height="0.8" depth="0.05" color="#88aaff" emissive="#2244aa"></a-box>
+                </a-entity>
+                <!-- Indicador de dados -->
+                <a-text value="🏢" position="0 3.5 1.3" align="center" color="#00ffff" width="2" scale="2 2 1"></a-text>
+            </a-box>
+            
+            <!-- Prédio 2 - Residencial -->
+            <a-box class="building interactive" 
+                   data-name="Residencial Aurora" 
+                   data-type="Residencial" 
+                   data-energy="0.8 MW" 
+                   data-occupancy="92%" 
+                   data-status="Operacional"
+                   position="7 4 -5" 
+                   width="3" height="8" depth="3" 
+                   color="#4a3a5a" metalness="0.2" roughness="0.7"
+                   event-set__mouseenter="material.color: #6a4a7a"
+                   event-set__mouseleave="material.color: #4a3a5a">
+                <!-- Janelas -->
+                <a-entity position="0 0 1.51">
+                    <a-box position="-1 1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="0 1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="1 1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="-1 0 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="0 0 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="1 0 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="-1 -1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="0 -1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                    <a-box position="1 -1.5 0" width="0.5" height="1" depth="0.05" color="#ffcc88" emissive="#aa5500"></a-box>
+                </a-entity>
+                <a-text value="🏠" position="0 4.5 1.6" align="center" color="#ffaa00" width="2" scale="2 2 1"></a-text>
+            </a-box>
+            
+            <!-- Prédio 3 - Tech Hub -->
+            <a-box class="building interactive" 
+                   data-name="Innovation Hub" 
+                   data-type="Tecnologia" 
+                   data-energy="2.4 MW" 
+                   data-occupancy="78%" 
+                   data-status="Alta Performance"
+                   position="-7 5 7" 
+                   width="3.5" height="10" depth="3.5" 
+                   color="#2a4a6a" metalness="0.6" roughness="0.3"
+                   event-set__mouseenter="material.color: #3a6a9a"
+                   event-set__mouseleave="material.color: #2a4a6a">
+                <!-- Estrutura futurista -->
+                <a-box position="0 0 0" width="3.5" height="10" depth="3.5" color="#1a3a5a" wireframe="true"></a-box>
+                <a-entity position="0 0 1.76">
+                    <a-box position="-1 2 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                    <a-box position="1 2 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                    <a-box position="-1 0 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                    <a-box position="1 0 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                    <a-box position="-1 -2 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                    <a-box position="1 -2 0" width="0.6" height="1.2" depth="0.05" color="#44aaff" emissive="#0066cc"></a-box>
+                </a-entity>
+                <a-text value="💻" position="0 5.5 1.9" align="center" color="#00aaff" width="2" scale="2 2 1"></a-text>
+            </a-box>
+            
+            <!-- Prédio 4 - Industrial -->
+            <a-box class="building interactive" 
+                   data-name="Planta Industrial" 
+                   data-type="Industrial" 
+                   data-energy="5.6 MW" 
+                   data-occupancy="65%" 
+                   data-status="Operação Normal"
+                   position="8 2.5 -7" 
+                   width="4" height="5" depth="4" 
+                   color="#5a4a3a" metalness="0.4" roughness="0.8"
+                   event-set__mouseenter="material.color: #7a6a5a"
+                   event-set__mouseleave="material.color: #5a4a3a">
+                <!-- Chaminé -->
+                <a-cylinder position="1 4 0" radius="0.3" height="3" color="#666666"></a-cylinder>
+                <a-entity position="1 5.5 0" particle-system="preset: default; particleCount: 30; color: #888888; size: 0.1; maxAge: 3; velocity: 0.5; direction: 0 1 0"></a-entity>
+                <a-text value="🏭" position="0 3 2.1" align="center" color="#ff8844" width="2" scale="2 2 1"></a-text>
+            </a-box>
+            
+            <!-- Prédio 5 - Centro de Dados -->
+            <a-box class="building interactive" 
+                   data-name="Data Center" 
+                   data-type="Infraestrutura" 
+                   data-energy="8.2 MW" 
+                   data-occupancy="100%" 
+                   data-status="Crítico"
+                   position="-5 3 -8" 
+                   width="3" height="6" depth="3" 
+                   color="#2a2a4a" metalness="0.5" roughness="0.4"
+                   event-set__mouseenter="material.color: #3a3a6a"
+                   event-set__mouseleave="material.color: #2a2a4a">
+                <!-- Luzes de servidor piscando -->
+                <a-entity position="0 0 1.51">
+                    <a-box position="-0.8 1.5 0" width="0.3" height="0.3" depth="0.05" color="#00ff00" 
+                           animation="property: material.color; from: #00ff00; to: #004400; dur: 1.5; dir: alternate; loop: true"></a-box>
+                    <a-box position="0 1.5 0" width="0.3" height="0.3" depth="0.05" color="#00ff00"
+                           animation="property: material.color; from: #00ff00; to: #004400; dur: 1.8; dir: alternate; loop: true"></a-box>
+                    <a-box position="0.8 1.5 0" width="0.3" height="0.3" depth="0.05" color="#ff0000"
+                           animation="property: material.color; from: #ff0000; to: #440000; dur: 1.2; dir: alternate; loop: true"></a-box>
+                    <a-box position="-0.8 0 0" width="0.3" height="0.3" depth="0.05" color="#00ff00"
+                           animation="property: material.color; from: #00ff00; to: #004400; dur: 2; dir: alternate; loop: true"></a-box>
+                    <a-box position="0 0 0" width="0.3" height="0.3" depth="0.05" color="#00ff00"
+                           animation="property: material.color; from: #00ff00; to: #004400; dur: 1.6; dir: alternate; loop: true"></a-box>
+                    <a-box position="0.8 0 0" width="0.3" height="0.3" depth="0.05" color="#ffff00"
+                           animation="property: material.color; from: #ffff00; to: #444400; dur: 1.4; dir: alternate; loop: true"></a-box>
+                </a-entity>
+                <a-text value="🖥️" position="0 3.5 1.6" align="center" color="#00ff00" width="2" scale="2 2 1"></a-text>
+            </a-box>
+        </a-entity>
+        
+        <!-- Veículos em movimento (simulação de tráfego) -->
+        <a-entity id="vehicles">
+            <!-- Carro 1 -->
+            <a-box class="vehicle" position="-8 0.3 -1.5" width="1" height="0.4" depth="0.8" color="#ff3366"
+                   animation="property: position; from: -15 0.3 -1.5; to: 15 0.3 -1.5; dur: 12000; loop: true; easing: linear">
+                <a-box position="0 0.2 0.2" width="0.8" height="0.3" depth="0.3" color="#ff5588"></a-box>
+                <a-entity light="type: point; color: #ffaaaa; intensity: 0.5; distance: 5" position="0.4 0.2 0.4"></a-entity>
+            </a-box>
+            
+            <!-- Carro 2 -->
+            <a-box class="vehicle" position="5 0.3 8" width="1" height="0.4" depth="0.8" color="#3366ff"
+                   animation="property: position; from: -10 0.3 8; to: 10 0.3 8; dur: 15000; loop: true; easing: linear">
+                <a-box position="0 0.2 0.2" width="0.8" height="0.3" depth="0.3" color="#5588ff"></a-box>
+                <a-entity light="type: point; color: #aaaaff; intensity: 0.5; distance: 5" position="0.4 0.2 0.4"></a-entity>
+            </a-box>
+            
+            <!-- Carro 3 -->
+            <a-box class="vehicle" position="-3 0.3 -10" width="1" height="0.4" depth="0.8" color="#33ff66"
+                   animation="property: position; from: -20 0.3 -10; to: 20 0.3 -10; dur: 10000; loop: true; easing: linear">
+                <a-box position="0 0.2 0.2" width="0.8" height="0.3" depth="0.3" color="#55ff88"></a-box>
+                <a-entity light="type: point; color: #aaffaa; intensity: 0.5; distance: 5" position="0.4 0.2 0.4"></a-entity>
+            </a-box>
+            
+            <!-- Drone sobrevoando -->
+            <a-entity position="-5 7 -5" 
+                     animation="property: position; from: -10 7 -10; to: 10 7 10; dur: 20000; loop: true; easing: linear; dir: alternate">
+                <a-box width="0.5" height="0.1" depth="0.5" color="#888888"></a-box>
+                <a-cylinder position="0.2 0.05 0.2" radius="0.15" height="0.02" color="#aaaaaa"></a-cylinder>
+                <a-cylinder position="-0.2 0.05 0.2" radius="0.15" height="0.02" color="#aaaaaa"></a-cylinder>
+                <a-cylinder position="0.2 0.05 -0.2" radius="0.15" height="0.02" color="#aaaaaa"></a-cylinder>
+                <a-cylinder position="-0.2 0.05 -0.2" radius="0.15" height="0.02" color="#aaaaaa"></a-cylinder>
+                <a-entity light="type: point; color: #ff4444; intensity: 1; distance: 10" position="0 -0.1 0"></a-entity>
+            </a-entity>
+        </a-entity>
+        
+        <!-- Sensores IoT espalhados -->
+        <a-entity id="sensors">
+            <!-- Sensor 1 -->
+            <a-sphere class="sensor" position="-3 0.5 4" radius="0.15" color="#00ffff" emissive="#0088ff"
+                     animation="property: scale; from: 1 1 1; to: 1.2 1.2 1.2; dur: 1; dir: alternate; loop: true">
+                <a-text value="📡" position="0 0.3 0" align="center" color="#ffffff" scale="1.5 1.5 1"></a-text>
+            </a-sphere>
+            
+            <!-- Sensor 2 -->
+            <a-sphere class="sensor" position="4 0.5 -3" radius="0.15" color="#ff00ff" emissive="#8800ff"
+                     animation="property: scale; from: 1 1 1; to: 1.2 1.2 1.2; dur: 1.3; dir: alternate; loop: true">
+                <a-text value="🌡️" position="0 0.3 0" align="center" color="#ffffff" scale="1.5 1.5 1"></a-text>
+            </a-sphere>
+            
+            <!-- Sensor 3 -->
+            <a-sphere class="sensor" position="-6 0.5 -6" radius="0.15" color="#ffff00" emissive="#886600"
+                     animation="property: scale; from: 1 1 1; to: 1.2 1.2 1.2; dur: 1.5; dir: alternate; loop: true">
+                <a-text value="🔋" position="0 0.3 0" align="center" color="#ffffff" scale="1.5 1.5 1"></a-text>
+            </a-sphere>
+            
+            <!-- Sensor 4 -->
+            <a-sphere class="sensor" position="7 0.5 3" radius="0.15" color="#00ff88" emissive="#008844"
+                     animation="property: scale; from: 1 1 1; to: 1.2 1.2 1.2; dur: 1.7; dir: alternate; loop: true">
+                <a-text value="📊" position="0 0.3 0" align="center" color="#ffffff" scale="1.5 1.5 1"></a-text>
+            </a-sphere>
+        </a-entity>
+        
+        <!-- Árvores e elementos decorativos -->
+        <a-entity id="decorations">
+            <!-- Árvore 1 -->
+            <a-entity position="-2 0 3">
+                <a-cylinder position="0 0.5 0" radius="0.1" height="1" color="#8B4513"></a-cylinder>
+                <a-sphere position="0 1.2 0" radius="0.6" color="#2d5a27"></a-sphere>
+                <a-sphere position="0.3 1.0 0.3" radius="0.5" color="#3a7a33"></a-sphere>
+                <a-sphere position="-0.3 1.0 -0.3" radius="0.5" color="#3a7a33"></a-sphere>
+            </a-entity>
+            
+            <!-- Árvore 2 -->
+            <a-entity position="3 0 -2">
+                <a-cylinder position="0 0.5 0" radius="0.1" height="1" color="#8B4513"></a-cylinder>
+                <a-sphere position="0 1.2 0" radius="0.6" color="#2d5a27"></a-sphere>
+                <a-sphere position="0.3 1.0 0.3" radius="0.5" color="#3a7a33"></a-sphere>
+                <a-sphere position="-0.3 1.0 -0.3" radius="0.5" color="#3a7a33"></a-sphere>
+            </a-entity>
+            
+            <!-- Árvore 3 -->
+            <a-entity position="-4 0 -3">
+                <a-cylinder position="0 0.5 0" radius="0.1" height="1" color="#8B4513"></a-cylinder>
+                <a-sphere position="0 1.2 0" radius="0.6" color="#2d5a27"></a-sphere>
+                <a-sphere position="0.3 1.0 0.3" radius="0.5" color="#3a7a33"></a-sphere>
+                <a-sphere position="-0.3 1.0 -0.3" radius="0.5" color="#3a7a33"></a-sphere>
+            </a-entity>
+        </a-entity>
+        
+        <!-- Partículas de dados flutuantes -->
+        <a-entity id="data-streams" position="0 3 0">
+            <a-entity position="-2 2 2">
+                <a-text value="011010" position="0 0 0" color="#00ffff" opacity="0.6" width="1"
+                       animation="property: position; from: 0 0 0; to: 0 3 0; dur: 5000; loop: true"></a-text>
+            </a-entity>
+            <a-entity position="2 1 -1">
+                <a-text value="101101" position="0 0 0" color="#ff00ff" opacity="0.6" width="1"
+                       animation="property: position; from: 0 0 0; to: 0 3 0; dur: 4000; loop: true"></a-text>
+            </a-entity>
+            <a-entity position="-1 0.5 2">
+                <a-text value="110010" position="0 0 0" color="#00ff88" opacity="0.6" width="1"
+                       animation="property: position; from: 0 0 0; to: 0 3 0; dur: 4500; loop: true"></a-text>
+            </a-entity>
+        </a-entity>
+        
+        <!-- Efeitos sonoros ambientes -->
+        <a-entity sound="src: #ambient-sound; autoplay: true; loop: true; volume: 0.3"></a-entity>
+        
+    </a-scene>
+    
+    <script>
+        // Geração de texturas procedural
+        function generateTextures() {
+            // Grid texture
+            const gridCanvas = document.getElementById('grid-texture');
+            const gridCtx = gridCanvas.getContext('2d');
+            gridCtx.strokeStyle = '#3366aa';
+            gridCtx.lineWidth = 1;
+            
+            // Desenhar grid
+            for (let i = 0; i <= 512; i += 64) {
+                gridCtx.beginPath();
+                gridCtx.moveTo(i, 0);
+                gridCtx.lineTo(i, 512);
+                gridCtx.strokeStyle = '#3366aa';
+                gridCtx.stroke();
+                
+                gridCtx.beginPath();
+                gridCtx.moveTo(0, i);
+                gridCtx.lineTo(512, i);
+                gridCtx.stroke();
+            }
+            
+            // Linhas principais
+            gridCtx.beginPath();
+            gridCtx.moveTo(256, 0);
+            gridCtx.lineTo(256, 512);
+            gridCtx.strokeStyle = '#00ffff';
+            gridCtx.lineWidth = 2;
+            gridCtx.stroke();
+            
+            gridCtx.beginPath();
+            gridCtx.moveTo(0, 256);
+            gridCtx.lineTo(512, 256);
+            gridCtx.stroke();
+            
+            // Building texture
+            const buildingCanvas = document.getElementById('building-texture');
+            const buildingCtx = buildingCanvas.getContext('2d');
+            buildingCtx.fillStyle = '#2a3a6a';
+            buildingCtx.fillRect(0, 0, 256, 256);
+            
+            // Janelas
+            buildingCtx.fillStyle = '#88aaff';
+            for (let y = 20; y < 256; y += 40) {
+                for (let x = 20; x < 256; x += 50) {
+                    buildingCtx.fillRect(x, y, 20, 30);
+                }
+            }
+        }
+        
+        generateTextures();
+        
+        // Sistema de simulação de dados em tempo real
+        class DigitalTwinSimulator {
+            constructor() {
+                this.energy = 4.2;
+                this.population = 8450;
+                this.traffic = 1240;
+                this.sensors = 156;
+                this.alerts = [
+                    "⚠️ ALERTA: Pico de consumo de energia detectado no Setor 3",
+                    "🚨 ATENÇÃO: Fluxo de tráfego acima do normal na via principal",
+                    "🔧 MANUTENÇÃO: Sensor IoT #45 requer calibração",
+                    "📊 INFO: Performance do sistema estável",
+                    "⚡ AVISO: Queda de eficiência energética detectada"
+                ];
+                this.alertIndex = 0;
+            }
+            
+            updateMetrics() {
+                // Simular variações realistas
+                this.energy = Math.max(3.5, Math.min(6.0, this.energy + (Math.random() - 0.5) * 0.3));
+                this.population = Math.floor(Math.max(8000, Math.min(9000, this.population + (Math.random() - 0.5) * 100)));
+                this.traffic = Math.floor(Math.max(800, Math.min(1800, this.traffic + (Math.random() - 0.5) * 50)));
+                this.sensors = Math.floor(Math.max(150, Math.min(160, this.sensors + (Math.random() - 0.5) * 2)));
+                
+                // Atualizar UI
+                document.getElementById('energy-value').textContent = this.energy.toFixed(1) + ' MW';
+                document.getElementById('population-value').textContent = this.population.toLocaleString();
+                document.getElementById('traffic-value').textContent = this.traffic.toLocaleString() + ' v/h';
+                document.getElementById('sensors-value').textContent = this.sensors + ' ativos';
+                document.getElementById('update-time').textContent = new Date().toLocaleTimeString();
+                
+                // Mudar cores baseado nos valores
+                const energyElement = document.getElementById('energy-value');
+                if (this.energy > 5.5) {
+                    energyElement.style.color = '#ff4444';
+                } else if (this.energy > 4.5) {
+                    energyElement.style.color = '#ffaa00';
+                } else {
+                    energyElement.style.color = '#00ffff';
+                }
+                
+                // Simular alertas aleatórios
+                if (Math.random() < 0.05) { // 5% de chance de alerta
+                    this.showRandomAlert();
+                }
+                
+                // Atualizar estado dos prédios baseado em dados
+                this.updateBuildingStatus();
+            }
+            
+            showRandomAlert() {
+                const alertPanel = document.getElementById('alert-panel');
+                const alertMessage = document.getElementById('alert-message');
+                this.alertIndex = (this.alertIndex + 1) % this.alerts.length;
+                alertMessage.textContent = this.alerts[this.alertIndex];
+                alertPanel.style.display = 'block';
+                
+                // Esconder após 5 segundos
+                setTimeout(() => {
+                    alertPanel.style.display = 'none';
+                }, 5000);
+                
+                // Feedback visual nos prédios
+                if (this.energy > 5.0) {
+                    const buildings = document.querySelectorAll('.building');
+                    buildings.forEach((building, index) => {
+                        if (index % 3 === 0) {
+                            building.setAttribute('material', 'color', '#ff4444');
+                            setTimeout(() => {
+                                building.setAttribute('material', 'color', building.getAttribute('data-original-color') || '#2a3a6a');
+                            }, 3000);
+                        }
+                    });
+                }
+            }
+            
+            updateBuildingStatus() {
+                // Simular mudanças de estado nos prédios
+                const buildings = document.querySelectorAll('.building');
+                buildings.forEach((building, index) => {
+                    if (!building.hasAttribute('data-original-color')) {
+                        building.setAttribute('data-original-color', building.getAttribute('material').color);
+                    }
+                    
+                    // Efeito visual baseado em métricas
+                    if (this.energy > 5.0 && index === 4) { // Data center crítico
+                        building.setAttribute('material', 'emissive', '#ff0000');
+                        building.setAttribute('material', 'emissiveIntensity', '0.3');
+                    } else {
+                        building.setAttribute('material', 'emissive', '#000000');
+                    }
+                });
+            }
+        }
+        
+        // Inicializar simulador
+        const simulator = new DigitalTwinSimulator();
+        
+        // Atualizar métricas a cada 3 segundos
+        setInterval(() => {
+            simulator.updateMetrics();
+        }, 3000);
+        
+        // Sistema de interação
+        document.addEventListener('DOMContentLoaded', function() {
+            const scene = document.querySelector('a-scene');
+            
+            // Interação com prédios
+            scene.addEventListener('loaded', function() {
+                const buildings = document.querySelectorAll('.building');
+                const infoPanel = document.getElementById('selected-info');
+                
+                buildings.forEach(building => {
+                    building.addEventListener('click', function() {
+                        const name = this.getAttribute('data-name');
+                        const type = this.getAttribute('data-type');
+                        const energy = this.getAttribute('data-energy');
+                        const occupancy = this.getAttribute('data-occupancy');
+                        const status = this.getAttribute('data-status');
+                        
+                        infoPanel.innerHTML = `
+                            <span style="color: #00ffff; font-size: 16px;">🏢 ${name}</span><br>
+                            <span style="color: #aaa;">Tipo:</span> ${type}<br>
+                            <span style="color: #aaa;">Energia:</span> <span style="color: ${energy.includes('5') ? '#ff4444' : '#00ff00'}">${energy}</span><br>
+                            <span style="color: #aaa;">Ocupação:</span> ${occupancy}<br>
+                            <span style="color: #aaa;">Status:</span> <span style="color: ${status.includes('Crítico') ? '#ff0000' : '#00ff00'}">${status}</span>
+                        `;
+                        
+                        // Feedback visual
+                        this.setAttribute('animation', 'property: scale; from: 1 1 1; to: 1.05 1.05 1.05; dur: 200; dir: alternate; loop: 1');
+                        
+                        // Tocar som
+                        const clickSound = document.getElementById('click-sound');
+                        clickSound.play();
+                    });
+                    
+                    // Interação por gaze (olhar)
+                    building.addEventListener('mouseenter', function() {
+                        const name = this.getAttribute('data-name');
+                        const type = this.getAttribute('data-type');
+                        infoPanel.innerHTML = `
+                            <span style="color: #00ffff;">👁️ ${name}</span><br>
+                            <span style="color: #888;">${type}</span>
+                        `;
+                    });
+                    
+                    building.addEventListener('mouseleave', function() {
+                        infoPanel.innerHTML = `
+                            <span style="color: #00ffff;">👁️ Olhe para um prédio</span><br>
+                            <span style="color: #888;">para ver informações</span>
+                        `;
+                    });
+                });
+                
+                // Interação com sensores
+                const sensors = document.querySelectorAll('.sensor');
+                sensors.forEach(sensor => {
+                    sensor.addEventListener('click', function() {
+                        infoPanel.innerHTML = `
+                            <span style="color: #00ff88;">📡 Sensor IoT Ativo</span><br>
+                            <span style="color: #aaa;">Temperatura: 22.5°C</span><br>
+                            <span style="color: #aaa;">Umidade: 65%</span><br>
+                            <span style="color: #aaa;">Bateria: 87%</span><br>
+                            <span style="color: #00ff00;">● Conectado</span>
+                        `;
+                    });
+                });
+            });
+        });
+        
+        // Função para entrar em VR
+        function enterVR() {
+            const scene = document.querySelector('a-scene');
+            if (scene) {
+                scene.enterVR();
+            }
+        }
+        
+        // Otimizações para mobile
+        if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+            // Reduzir qualidade para mobile
+            const scene = document.querySelector('a-scene');
+            if (scene) {
+                scene.setAttribute('renderer', 'antialias: false; precision: low');
+                scene.setAttribute('vr-mode-ui', 'enabled: true');
+            }
+            
+            // Mostrar controles touch
+            document.getElementById('controls-hint').innerHTML += '<br>📱 Toque para interagir';
+        }
+        
+        // Efeito de piscar para indicar eventos
+        let eventCounter = 0;
+        setInterval(() => {
+            eventCounter++;
+            if (eventCounter % 2 === 0) {
+                // Simular evento urbano aleatório
+                const core = document.querySelector('#core-brain');
+                if (core) {
+                    core.setAttribute('animation__pulse', 'property: scale; from: 1 1 1; to: 1.05 1.05 1.05; dur: 500; dir: alternate; loop: 2');
+                }
+            }
+        }, 15000);
+        
+        // Inicialização completa
+        console.log('🚀 Digital Twin VR - Cidade Inteligente iniciada!');
+        console.log('📊 Sistema de simulação em tempo real ativo');
+        console.log('🎮 Use WASD para mover, mouse para olhar, clique para interagir');
+        
+    </script>
+</body>
+</html>
